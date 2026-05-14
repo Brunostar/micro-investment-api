@@ -1,2 +1,87 @@
-# micro-investment-api
-Micro-Investment Portfolio API - Round-up spare change investing platform
+# Micro-Investment Portfolio API
+
+REST API for a micro-investment platform: users, multiple investment accounts per user, round-up purchases into a default account, paginated transaction history, a simulated monthly maintenance fee, and withdrawals with a flat capital-gains tax.
+
+## Stack
+
+- Java 21, Spring Boot 3.4.2
+- PostgreSQL (Flyway migrations under `src/main/resources/db/migration`)  
+- OpenAPI UI: `/swagger-ui` (springdoc)
+
+## Prerequisites
+
+- JDK 21  
+- Maven (or use the included `./mvnw`)  
+- PostgreSQL 16+ for running the app locally  
+- **Docker** (optional but recommended): integration tests use Testcontainers. If Docker is not available, those tests are skipped automatically.
+
+## Configure and run
+
+1. Create a database and user (or use Docker Compose below).
+
+2. Set datasource settings in `src/main/resources/application.properties` (or override with environment variables):
+
+   - `SPRING_DATASOURCE_URL`  
+   - `SPRING_DATASOURCE_USERNAME`  
+   - `SPRING_DATASOURCE_PASSWORD`  
+
+3. Optional tuning (same file or env):
+
+   - `MICROINVEST_USER_INITIAL_FUNDING_BALANCE` — simulated funding wallet for new users (default `10000.0000`)  
+   - `MICROINVEST_FEES_MONTHLY_MAINTENANCE` — flat monthly fee (default `1.0000`)  
+   - `MICROINVEST_TAX_WITHDRAWAL_RATE` — withdrawal tax rate (default `0.15`)  
+   - `MICROINVEST_SCHEDULING_ENABLED` — set to `false` to disable the monthly fee scheduler (default `true`)
+
+4. Run the application:
+
+```bash
+./mvnw spring-boot:run
+```
+
+### Docker Compose (PostgreSQL only)
+
+The compose file maps Postgres to **host port 5433** so it does not fight with another server on **5432** (common on Linux).
+
+```bash
+docker compose up -d
+```
+
+Point the app at the container (env or `application.properties`):
+
+- `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/microinvest`
+
+Uses `docker-compose.yml` in the repository root (database `microinvest`, user/password `microinvest`).
+
+If a previous run failed after creating the container, clean up then start again: `docker compose down` and remove the stuck container if needed, then `docker compose up -d`.
+
+## Run tests
+
+```bash
+./mvnw test
+```
+
+- **Unit tests** (round-up math, withdrawal service with mocks) run without Docker.  
+- **`PurchaseFlowIntegrationTest`** starts PostgreSQL in Docker and exercises create user → create account → record purchase → balance and transaction history. If Docker is unavailable, this class is skipped.
+
+## API overview (`/api/v1`)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/users` | Register a user |
+| `POST` | `/users/{userId}/accounts` | Create an investment account; first account or explicit default becomes the default |
+| `GET` | `/accounts/{accountId}/balance` | Current account balance |
+| `POST` | `/users/{userId}/purchases` | Record a purchase; round-up is moved from simulated funding into the user’s **default** account (single atomic transaction) |
+| `GET` | `/accounts/{accountId}/transactions` | Paginated history (`page`, `size`, max size 100) |
+| `POST` | `/accounts/{accountId}/withdrawals` | Withdraw gross amount; response includes 15% tax withheld and net payout; balance reduced by gross |
+
+Errors use a consistent JSON body (`ApiError`: `timestamp`, `status`, `code`, `message`, optional `fieldErrors`).
+
+## Design notes
+
+- **Atomic purchase + investment:** Funding, account balance, and ledger rows are updated in one `@Transactional` boundary. Funding is validated **before** any ledger rows are written so a failed transfer does not leave an inconsistent purchase record.  
+- **Concurrency:** `recordPurchase` locks the `app_users` row and the user’s default `investment_accounts` row with `PESSIMISTIC_WRITE`, serializing concurrent round-ups for the same user. JPA `@Version` on users and accounts adds optimistic checks on other updates.  
+- **Monthly fee:** Cron `0 0 0 1 * *` (UTC) deducts the configured flat fee from each **active** account when balance is sufficient. Each account is processed in its own `REQUIRES_NEW` transaction so one failure does not roll back others.
+
+## License
+
+See `LICENSE` in the repository.
