@@ -15,6 +15,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,6 +41,16 @@ public class AccountController {
     @ResponseStatus(HttpStatus.CREATED)
     public AccountResponse createAccount(@PathVariable Long userId, @Valid @RequestBody CreateAccountRequest request) {
         return accountService.createAccount(userId, request);
+    }
+
+    @GetMapping("/users/{userId}/accounts")
+    public List<AccountResponse> listAccountsForUser(@PathVariable Long userId) {
+        return accountService.listAccountsForUser(userId);
+    }
+
+    @GetMapping("/accounts/{accountId}")
+    public AccountResponse getAccount(@PathVariable Long accountId) {
+        return accountService.getAccount(accountId);
     }
 
     @GetMapping("/accounts/{accountId}/balance")

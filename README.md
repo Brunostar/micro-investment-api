@@ -67,24 +67,70 @@ If a previous run failed after creating the container, clean up then start again
 ## Run tests
 
 ```bash
+# Start Compose Postgres first (integration test uses host port 15432)
+docker compose up -d
+
 ./mvnw test
 ```
 
-- **Unit tests** (round-up math, withdrawal service with mocks) run without Docker.  
-- **`PurchaseFlowIntegrationTest`** starts PostgreSQL in Docker and exercises create user → create account → record purchase → balance and transaction history. If Docker is unavailable, this class is skipped.
+- **Unit tests** (round-up math, withdrawal service with mocks) run without any database.  
+- **`PurchaseFlowLocalIntegrationTest`** (recommended locally) hits the **same** Compose Postgres as the app (`localhost:15432`). No access to `docker.sock` is required, so it works from IntelliJ even when you only use `sudo docker compose`.  
+- **`PurchaseFlowTestcontainersIntegrationTest`** (optional) starts its own Postgres container via Testcontainers. Requires your user to read `/var/run/docker.sock` (add yourself to the `docker` group and log out/in, or run tests from a terminal where `docker ps` works without `sudo`).
+
+If the local integration test is **disabled** in the IDE, Compose is not running or not reachable on port **15432**. Start it with `docker compose up -d` and confirm:
+
+```bash
+PGPASSWORD=microinvest psql -h localhost -p 15432 -U microinvest -d microinvest -c 'SELECT 1'
+```
+
+**Fix Testcontainers “Permission denied” on docker.sock** (optional, for the Testcontainers test only):
+
+```bash
+sudo usermod -aG docker "$USER"
+# log out and back in, then verify:
+docker ps
+```
 
 ## API overview (`/api/v1`)
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `POST` | `/users` | Register a user |
+| `GET` | `/users` | List users (paginated: `page`, `size`, max 100) |
+| `GET` | `/users/{userId}` | Get user profile and simulated funding balance |
 | `POST` | `/users/{userId}/accounts` | Create an investment account; first account or explicit default becomes the default |
-| `GET` | `/accounts/{accountId}/balance` | Current account balance |
+| `GET` | `/users/{userId}/accounts` | List all accounts for a user |
+| `GET` | `/accounts/{accountId}` | Get account details (balance, default flag, active) |
+| `GET` | `/accounts/{accountId}/balance` | Current account balance only |
 | `POST` | `/users/{userId}/purchases` | Record a purchase; round-up is moved from simulated funding into the user’s **default** account (single atomic transaction) |
 | `GET` | `/accounts/{accountId}/transactions` | Paginated history (`page`, `size`, max size 100) |
 | `POST` | `/accounts/{accountId}/withdrawals` | Withdraw gross amount; response includes 15% tax withheld and net payout; balance reduced by gross |
 
 Errors use a consistent JSON body (`ApiError`: `timestamp`, `status`, `code`, `message`, optional `fieldErrors`).
+
+## Postman
+
+Ready-made requests and tests live under [`postman/`](postman/):
+
+| File | Purpose |
+|------|---------|
+| [`postman/Micro-Investment-API.postman_collection.json`](postman/Micro-Investment-API.postman_collection.json) | Collection with **Happy path** (run in order) and **Errors** folders |
+| [`postman/Local.postman_environment.json`](postman/Local.postman_environment.json) | Environment with `baseUrl` = `http://localhost:8081` |
+
+**Import in Postman**
+
+1. **Import** → drag both JSON files (or import collection, then import environment).
+2. Select the **Micro-Investment Local** environment.
+3. Start the app and Compose Postgres (`docker compose up -d`, `./mvnw spring-boot:run`).
+4. Open the **Happy path** folder → **Run collection** (runner). Variables `userId` and `accountId` are set automatically from responses.
+
+**Manual smoke test**
+
+```bash
+curl -s http://localhost:8081/api/v1/users?page=0&size=5 | jq .
+```
+
+Swagger UI remains available at **http://localhost:8081/swagger-ui** for interactive exploration.
 
 ## Design notes
 

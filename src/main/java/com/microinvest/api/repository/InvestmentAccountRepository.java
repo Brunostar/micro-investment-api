@@ -13,15 +13,18 @@ import java.util.Optional;
 
 public interface InvestmentAccountRepository extends JpaRepository<InvestmentAccount, Long> {
 
+    // Do not join-fetch with PESSIMISTIC_WRITE — Hibernate 6 throws AssertionError on lock upgrade.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select a from InvestmentAccount a join fetch a.user where a.id = :id")
+    @Query("select a from InvestmentAccount a where a.id = :id")
     Optional<InvestmentAccount> findByIdForUpdate(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select a from InvestmentAccount a join fetch a.user where a.user.id = :userId and a.defaultAccount = true")
+    @Query("select a from InvestmentAccount a where a.user.id = :userId and a.defaultAccount = true")
     Optional<InvestmentAccount> findDefaultByUserIdForUpdate(@Param("userId") Long userId);
 
     List<InvestmentAccount> findByUser_IdAndActiveTrue(Long userId);
+
+    List<InvestmentAccount> findByUser_IdOrderByCreatedAtDesc(Long userId);
 
     @Query("select a from InvestmentAccount a where a.active = true")
     List<InvestmentAccount> findAllByActiveTrue();

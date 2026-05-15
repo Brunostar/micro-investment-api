@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -38,9 +39,19 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
+    public AccountResponse getAccount(Long accountId) {
+        return toResponse(requireAccount(accountId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AccountResponse> listAccountsForUser(Long userId) {
+        appUserRepository.findById(userId).orElseThrow(() -> new NotFoundException("User not found"));
+        return accountRepository.findByUser_IdOrderByCreatedAtDesc(userId).stream().map(AccountService::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
     public BigDecimal getBalance(Long accountId) {
-        InvestmentAccount account = accountRepository.findById(accountId).orElseThrow(() -> new NotFoundException("Account not found"));
-        return account.getBalance();
+        return requireAccount(accountId).getBalance();
     }
 
     @Transactional(readOnly = true)
@@ -48,7 +59,7 @@ public class AccountService {
         return accountRepository.findById(accountId).orElseThrow(() -> new NotFoundException("Account not found"));
     }
 
-    private static AccountResponse toResponse(InvestmentAccount account) {
+    static AccountResponse toResponse(InvestmentAccount account) {
         return new AccountResponse(
                 account.getId(),
                 account.getUser().getId(),

@@ -40,9 +40,6 @@ public class PurchaseService {
         if (!account.isActive()) {
             throw new BusinessRuleException("Default investment account is inactive");
         }
-        if (!account.getUser().getId().equals(userId)) {
-            throw new BusinessRuleException("Account ownership mismatch");
-        }
 
         BigDecimal purchaseAmount = request.purchaseAmount().stripTrailingZeros();
         BigDecimal roundUp = roundUpCalculator.spareChange(purchaseAmount);
