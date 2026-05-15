@@ -40,15 +40,21 @@ REST API for a micro-investment platform: users, multiple investment accounts pe
 
 ### Docker Compose (PostgreSQL only)
 
-The compose file maps Postgres to **host port 5433** so it does not fight with another server on **5432** (common on Linux).
+The compose file maps Postgres to **host port 15432** by default (avoids **5432** and many setups that use **5433**). If that port is busy, pick another without editing the file:
 
 ```bash
 docker compose up -d
+# or, e.g. if 15432 is taken:
+POSTGRES_HOST_PORT=30543 docker compose up -d
 ```
 
-Point the app at the container (env or `application.properties`):
+With `sudo`, pass the variable through the environment Docker sees, for example: `sudo env POSTGRES_HOST_PORT=30543 docker compose up -d` (or `export POSTGRES_HOST_PORT=30543` then `sudo -E docker compose up -d`).
 
-- `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/microinvest`
+Point the app at the container (env or `application.properties`); use the **same** host port (default **15432**):
+
+- `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:15432/microinvest`
+
+To see what is bound to a port: `ss -tlnp | grep ':15432\\|:5432\\|:5433'` (may need `sudo` for process names).
 
 Uses `docker-compose.yml` in the repository root (database `microinvest`, user/password `microinvest`).
 
