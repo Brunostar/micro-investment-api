@@ -32,11 +32,15 @@ REST API for a micro-investment platform: users, multiple investment accounts pe
    - `MICROINVEST_TAX_WITHDRAWAL_RATE` — withdrawal tax rate (default `0.15`)  
    - `MICROINVEST_SCHEDULING_ENABLED` — set to `false` to disable the monthly fee scheduler (default `true`)
 
-4. Run the application:
+4. Run the application (default **http://localhost:8081** — see `server.port` in `application.properties`):
 
 ```bash
 ./mvnw spring-boot:run
 ```
+
+Swagger UI: **http://localhost:8081/swagger-ui**
+
+**Port 8080 already in use?** Another process (often Node) may own 8080. Either stop it (`ss -tlnp | grep 8080`) or run on 8080 explicitly: `SERVER_PORT=8080 ./mvnw spring-boot:run`
 
 ### Docker Compose (PostgreSQL only)
 
